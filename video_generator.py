@@ -6,6 +6,12 @@ import moviepy.editor as mp
 from PIL import Image, ImageDraw, ImageFont
 import numpy as np
 
+# moviepy 1.x resizes clips through Image.ANTIALIAS, which Pillow removed in 10.0.
+# Without this shim, resizing a background clip raises AttributeError on any
+# Pillow from 10.0 onwards.
+if not hasattr(Image, "ANTIALIAS"):
+    Image.ANTIALIAS = Image.LANCZOS
+
 
 class VideoGenerator:
     WIDTH = 1080
