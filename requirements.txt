@@ -1,5 +1,5 @@
 customtkinter==6.0.0
-moviepy==1.0.3
+moviepy>=1.0.3,<2
 gTTS==2.5.4
 requests==2.34.2
 pillow==12.3.0
