@@ -15,6 +15,23 @@ Creates TikTok/YouTube style videos from Reddit posts with TTS narration.
 - ffmpeg (for video encoding)
 - ImageMagick (for the on-screen text rendering via moviepy TextClip)
 
+### Rendering on Linux
+
+The text is drawn by ImageMagick through moviepy, and two defaults on a typical
+Linux install stop it working:
+
+- The overlays ask for the font `Arial-Bold`, which most Linux systems do not
+  ship. Install a font that provides it (for example
+  `ttf-mscorefonts-installer`), or add a fontconfig alias from Arial to a font
+  you do have.
+- ImageMagick 7 ships a security policy that blocks reading text from a
+  temporary file, which is how moviepy passes the caption. Allow `@` in
+  `/etc/ImageMagick-7/policy.xml`, or use ImageMagick 6.
+
+Without both, a render fails with `unable to read font 'Arial-Bold'` or
+`attempt to perform an operation not authorized by the security policy`. The
+tests do not touch this path, so they pass on Linux either way.
+
 ## Installation
 
 ```bash
