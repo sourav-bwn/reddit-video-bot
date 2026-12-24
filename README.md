@@ -13,24 +13,21 @@ Creates TikTok/YouTube style videos from Reddit posts with TTS narration.
 ## Requirements
 - Python 3.10+
 - ffmpeg (for video encoding)
-- ImageMagick (for the on-screen text rendering via moviepy TextClip)
+- Pillow, which is in `requirements.txt`. ImageMagick is not needed.
 
-### Rendering on Linux
+### Captions and fonts
 
-The text is drawn by ImageMagick through moviepy, and two defaults on a typical
-Linux install stop it working:
+Captions are drawn with Pillow in `captions.py`, not with moviepy's `TextClip`.
+That means no ImageMagick install and no fontconfig or security-policy setup.
+The font is picked at render time from the first one that loads:
 
-- The overlays ask for the font `Arial-Bold`, which most Linux systems do not
-  ship. Install a font that provides it (for example
-  `ttf-mscorefonts-installer`), or add a fontconfig alias from Arial to a font
-  you do have.
-- ImageMagick 7 ships a security policy that blocks reading text from a
-  temporary file, which is how moviepy passes the caption. Allow `@` in
-  `/etc/ImageMagick-7/policy.xml`, or use ImageMagick 6.
+1. `Arial Bold.ttf`, `arialbd.ttf`, `Arial-Bold` - macOS and Windows
+2. `DejaVuSans-Bold.ttf` - most Linux distributions
+3. `LiberationSans-Bold.ttf`
 
-Without both, a render fails with `unable to read font 'Arial-Bold'` or
-`attempt to perform an operation not authorized by the security policy`. The
-tests do not touch this path, so they pass on Linux either way.
+If none of them is present, Pillow's built-in default font is used and the video
+still renders. Comment text is wrapped by measured width, so long comments stay
+inside the 1080px frame instead of running off the edge.
 
 ## Installation
 
@@ -59,8 +56,9 @@ python server.py
 
 ## Tests
 
-Offline unit tests for the fetcher, TTS naming, video audio assembly and the
-download route. No network, Reddit API keys or video rendering needed:
+Offline unit tests for the fetcher, TTS naming, video audio assembly, the
+download route and the caption layer. No network, Reddit API keys or video
+rendering needed:
 
 ```bash
 python -m unittest discover -s tests
