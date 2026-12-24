@@ -1,10 +1,10 @@
 import os
-import textwrap
 from typing import List, Optional
 from pathlib import Path
 import moviepy.editor as mp
-from PIL import Image, ImageDraw, ImageFont
-import numpy as np
+from PIL import Image
+
+from captions import _caption_image
 
 # moviepy 1.x resizes clips through Image.ANTIALIAS, which Pillow removed in 10.0.
 # Without this shim, resizing a background clip raises AttributeError on any
@@ -23,52 +23,30 @@ class VideoGenerator:
 
     def _create_text_overlay(
         self, text: str, duration: float, fontsize: int = 60
-    ) -> "mp.TextClip":
-        wrapped = textwrap.fill(text, width=40)
-
-        txt = mp.TextClip(
-            wrapped,
-            fontsize=fontsize,
-            color="white",
-            font="Arial-Bold",
-            method="caption",
-            size=(self.WIDTH - 100, None),
-            stroke_color="black",
-            stroke_width=3,
+    ) -> "mp.ImageClip":
+        txt = mp.ImageClip(
+            _caption_image(self.WIDTH, self.HEIGHT, text, fontsize, 50),
+            transparent=True,
         )
 
         return txt.set_duration(duration).set_position(("center", "center"))
 
     def _create_text_with_author(
         self, comment_text: str, author: str, duration: float
-    ) -> "mp.CompositeVideoClip":
-        wrapped = textwrap.fill(comment_text, width=35)
-
-        comment_clip = mp.TextClip(
-            wrapped,
-            fontsize=55,
-            color="white",
-            font="Arial-Bold",
-            method="caption",
-            size=(self.WIDTH - 120, None),
-            stroke_color="black",
-            stroke_width=4,
+    ) -> "mp.ImageClip":
+        caption = mp.ImageClip(
+            _caption_image(
+                self.WIDTH,
+                self.HEIGHT,
+                comment_text,
+                55,
+                60,
+                author=author,
+            ),
+            transparent=True,
         )
 
-        author_clip = mp.TextClip(
-            f"u/{author}",
-            fontsize=40,
-            color="#e94560",
-            font="Arial",
-            stroke_color="black",
-            stroke_width=2,
-        )
-
-        author_clip = author_clip.set_duration(duration).set_position((30, 30))
-
-        return mp.CompositeVideoClip(
-            [comment_clip.set_position(("center", "center")), author_clip]
-        ).set_duration(duration)
+        return caption.set_duration(duration)
 
     def _get_background_clip(
         self, bg_path: Optional[str] = None, duration: float = 10
