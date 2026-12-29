@@ -17,16 +17,30 @@ class TTSGenerator:
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(exist_ok=True)
 
+    def _voice_settings(self, voice: str, speed: float) -> tuple:
+        """Resolve the gTTS accent and the slow flag for a voice and speed."""
+        return self.VOICES.get(voice, "com"), speed < 0.8
+
+    def _output_file(self, text: str, voice: str, speed: float) -> Path:
+        """Cache path for one line.
+
+        The digest covers the accent and the slow flag as well as the text:
+        keying on the text alone made a second run with a different voice reuse
+        (and overwrite) the same file, so the chosen voice was silently ignored.
+        """
+        tld, slow = self._voice_settings(voice, speed)
+        digest = hashlib.md5(
+            "\0".join((tld, "slow" if slow else "normal", text)).encode("utf-8")
+        ).hexdigest()[:12]
+        return self.output_dir / f"audio_{digest}.mp3"
+
     def generate_audio(
         self, text: str, voice: str = "default", speed: float = 1.0
     ) -> str:
-        tld = self.VOICES.get(voice, "com")
+        tld, slow = self._voice_settings(voice, speed)
+        output_file = self._output_file(text, voice, speed)
 
-        tts = gTTS(text=text, lang="en", tld=tld, slow=(speed < 0.8))
-
-        digest = hashlib.md5(text.encode("utf-8")).hexdigest()[:12]
-        output_file = self.output_dir / f"audio_{digest}.mp3"
-        tts.save(str(output_file))
+        gTTS(text=text, lang="en", tld=tld, slow=slow).save(str(output_file))
 
         return str(output_file)
 
@@ -34,16 +48,14 @@ class TTSGenerator:
         self, texts: List[str], voice: str = "default", speed: float = 1.0
     ) -> List[str]:
         audio_files = []
-        for i, text in enumerate(texts):
-            if text.strip():
-                tld = self.VOICES.get(voice, "com")
+        for text in texts:
+            if not text.strip():
+                continue
+            tld, slow = self._voice_settings(voice, speed)
+            output_file = self._output_file(text, voice, speed)
 
-                tts = gTTS(text=text, lang="en", tld=tld, slow=(speed < 0.8))
-
-                digest = hashlib.md5(text.encode("utf-8")).hexdigest()[:12]
-                output_file = self.output_dir / f"audio_{i}_{digest}.mp3"
-                tts.save(str(output_file))
-                audio_files.append(str(output_file))
+            gTTS(text=text, lang="en", tld=tld, slow=slow).save(str(output_file))
+            audio_files.append(str(output_file))
 
         return audio_files
 
