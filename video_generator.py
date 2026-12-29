@@ -1,3 +1,4 @@
+import math
 import os
 from typing import List, Optional
 from pathlib import Path
@@ -11,6 +12,21 @@ from captions import _caption_image
 # Pillow from 10.0 onwards.
 if not hasattr(Image, "ANTIALIAS"):
     Image.ANTIALIAS = Image.LANCZOS
+
+
+def fit_and_centre(
+    width: int, height: int, target_width: int, target_height: int
+) -> tuple:
+    """Return (new_w, new_h, x1, y1) that covers the frame, cropped centred.
+
+    Scaling by height alone leaves a source narrower than the frame (a phone
+    video taller than 9:16, for example) too narrow to crop, so the scale is the
+    larger of the two ratios and the crop is centred on the overflow.
+    """
+    scale = max(target_width / width, target_height / height)
+    new_w = max(target_width, math.ceil(width * scale))
+    new_h = max(target_height, math.ceil(height * scale))
+    return new_w, new_h, (new_w - target_width) // 2, (new_h - target_height) // 2
 
 
 class VideoGenerator:
@@ -57,8 +73,11 @@ class VideoGenerator:
                 clip = clip.loop(duration=duration)
             else:
                 clip = clip.subclip(0, duration)
-            return clip.resize(height=self.HEIGHT).crop(
-                x1=0, y1=0, width=self.WIDTH, height=self.HEIGHT
+            new_w, new_h, x1, y1 = fit_and_centre(
+                clip.w, clip.h, self.WIDTH, self.HEIGHT
+            )
+            return clip.resize(newsize=(new_w, new_h)).crop(
+                x1=x1, y1=y1, width=self.WIDTH, height=self.HEIGHT
             )
 
         bg = mp.ColorClip(size=(self.WIDTH, self.HEIGHT), color=(30, 30, 50))
