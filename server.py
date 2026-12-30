@@ -19,20 +19,74 @@ video_generator = VideoGenerator(output_dir="output")
 os.makedirs("output", exist_ok=True)
 
 
+MAX_COMMENTS = 50
+MIN_SPEED = 0.5
+MAX_SPEED = 2.0
+
+
+def validate_options(data):
+    """Check a /api/generate payload and return the options it describes.
+
+    Raises ValueError with a message meant for the client. A bad payload used to
+    be accepted and start a job thread that failed a moment later with an opaque
+    error, long after the client had been told the job was running.
+    """
+    use_random = bool(data.get("use_random", False))
+    url = data.get("url", "")
+    subreddit = data.get("subreddit", "AskReddit")
+
+    if not use_random and not (isinstance(url, str) and url.strip()):
+        raise ValueError("A post URL is required unless use_random is true")
+    if use_random and not (isinstance(subreddit, str) and subreddit.strip()):
+        raise ValueError("A subreddit is required when use_random is true")
+
+    num_comments = data.get("num_comments", 5)
+    if isinstance(num_comments, bool) or not isinstance(num_comments, int):
+        raise ValueError("num_comments must be a whole number")
+    if not 1 <= num_comments <= MAX_COMMENTS:
+        raise ValueError(f"num_comments must be between 1 and {MAX_COMMENTS}")
+
+    speed = data.get("speed", 1.0)
+    if isinstance(speed, bool) or not isinstance(speed, (int, float)):
+        raise ValueError("speed must be a number")
+    if not MIN_SPEED <= speed <= MAX_SPEED:
+        raise ValueError(f"speed must be between {MIN_SPEED} and {MAX_SPEED}")
+
+    voice = data.get("voice", "default")
+    if voice not in TTSGenerator.VOICES:
+        raise ValueError(f"Unknown voice: {voice}")
+
+    return {
+        "url": url,
+        "subreddit": subreddit,
+        "use_random": use_random,
+        "num_comments": num_comments,
+        "voice": voice,
+        "speed": float(speed),
+        "background_video": data.get("background_video"),
+        "background_music": data.get("background_music"),
+    }
+
+
 @app.route("/api/generate", methods=["POST"])
 def generate():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be a JSON object"}), 400
 
-    url = data.get("url", "")
-    subreddit = data.get("subreddit", "AskReddit")
-    use_random = data.get("use_random", False)
-    num_comments = data.get("num_comments", 5)
-    voice = data.get("voice", "default")
-    speed = data.get("speed", 1.0)
-    background_video = data.get("background_video")
-    background_music = data.get("background_music")
+    try:
+        options = validate_options(data)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    url = options["url"]
+    subreddit = options["subreddit"]
+    use_random = options["use_random"]
+    num_comments = options["num_comments"]
+    voice = options["voice"]
+    speed = options["speed"]
+    background_video = options["background_video"]
+    background_music = options["background_music"]
 
     job_id = str(uuid.uuid4())
     jobs[job_id] = {"status": "processing", "progress": 0, "message": "Starting..."}
