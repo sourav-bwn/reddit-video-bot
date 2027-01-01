@@ -13,6 +13,17 @@ CORS(app)
 
 jobs = {}
 
+# Finished jobs are kept so /api/status can still answer after the fact, but not
+# for ever: every request used to add an entry that was never removed.
+MAX_RETAINED_JOBS = 50
+
+
+def prune_jobs():
+    """Drop the oldest finished jobs, never a running one."""
+    finished = [job_id for job_id, job in jobs.items() if job.get("status") != "processing"]
+    for job_id in finished[: max(0, len(finished) - MAX_RETAINED_JOBS)]:
+        jobs.pop(job_id, None)
+
 reddit_fetcher = RedditFetcher()
 tts_generator = TTSGenerator()
 video_generator = VideoGenerator(output_dir="output")
@@ -89,6 +100,7 @@ def generate():
     background_music = options["background_music"]
 
     job_id = str(uuid.uuid4())
+    prune_jobs()
     jobs[job_id] = {"status": "processing", "progress": 0, "message": "Starting..."}
 
     def process_job():
